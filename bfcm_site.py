@@ -11,7 +11,7 @@ import html as _html
 import os
 import re as _re
 
-BFCM_CHECKOUT_URL = os.environ.get("BFCM_CHECKOUT_URL", "https://buy.stripe.com/eVqcN4dir8eg2lh30keAg05").strip()
+BFCM_CHECKOUT_URL = os.environ.get("BFCM_CHECKOUT_URL", "").strip()
 
 SAMPLE_MD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "content", "bfcm-sample.md")
 
@@ -69,7 +69,7 @@ PAGE_BFCM = """
 <div class="bfcm-hero">
   <div class="kicker"><span class="rh">// black friday 2026</span> · done for you · $499</div>
   <h1>Your Black Friday emails, written by Thursday.</h1>
-  <p class="lede">Five emails, three texts, and three fixes to the checkout flow you already run. Written for <b>your</b> store from <b>your</b> URL: your products, your prices, your voice. You paste and send. Drafts in your inbox within 48 hours.</p>
+  <p class="lede">Five emails, three texts, and five checkout fixes you can paste into the flow you already run. Written for <b>your</b> store from <b>your</b> URL: your products, your prices, your voice. You paste and send. Drafts in your inbox within 48 hours.</p>
   <div class="cta-row">
     <a class="btn btn-human" href="__CHECKOUT_URL__">Get my campaign — $499</a>
     <a class="btn btn-ghost" href="/bfcm/sample">Read the sample pack →</a>
@@ -84,13 +84,13 @@ PAGE_BFCM = """
 
 <section>
   <div class="kicker"><span class="rh">// what lands in your inbox</span></div>
-  <h2>Eight sends and three fixes, ready to paste.</h2>
+  <h2>Eight sends and five fixes, ready to paste.</h2>
   <p class="lede">Not a template pack. A campaign written against your catalogue, aimed at the week that pays for the year.</p>
   <div class="bfcm-grid">
-    <div class="card"><span class="bfcm-num">01 · EMAIL</span><h3>Five emails</h3><p>Subject lines with two alternates each, preview text, send time, the exact segment to hit, and the full body. Early access, the main offer, the gift angle, Cyber Monday, and the final hours.</p></div>
-    <div class="card"><span class="bfcm-num">02 · SMS</span><h3>Three texts</h3><p>Under 160 characters, written for consent-safe lists, each with one link and one action. Friday morning, Saturday gift nudge, Monday final call.</p></div>
-    <div class="card"><span class="bfcm-num">03 · CHECKOUT</span><h3>Three abandoned-checkout tweaks</h3><p>Timing, discount discipline, and one SMS rule: changes to the flow you already have in Shopify or Klaviyo. The highest-return edits in the pack.</p></div>
-    <div class="card"><span class="bfcm-num">04 · OPS</span><h3>The calendar and the checklist</h3><p>A send calendar for Nov 24-30 and a seven-step setup sheet: merge tags, segments, suppressions, test sends. Written so one person can ship it in an afternoon.</p></div>
+    <div class="card"><span class="bfcm-num">01 · EMAIL</span><h3>Five emails</h3><p>Subject lines with two alternates each, preview text, send time, the exact segment to hit, and the full body. Early access, the main offer, the gift angle, the weekend reminder, and the final hours.</p></div>
+    <div class="card"><span class="bfcm-num">02 · SMS</span><h3>Three texts</h3><p>One segment where it fits, three at most — every text stays under 320 characters, with one link and one action, written for lists with documented opt-in. Friday morning, Saturday gift nudge, Monday final call.</p></div>
+    <div class="card"><span class="bfcm-num">03 · CHECKOUT</span><h3>Three checkout tweaks, two browse-abandon steps</h3><p>Timing, discount discipline, and one SMS rule: written changes to the flow you already have in Shopify or Klaviyo. The three we would do first.</p></div>
+    <div class="card"><span class="bfcm-num">04 · OPS</span><h3>The calendar and the checklist</h3><p>A send calendar for Nov 26–30 and a seven-step setup sheet: merge tags, segments, suppressions, test sends. Written so one person can ship it in an afternoon.</p></div>
   </div>
 </section>
 
@@ -125,42 +125,43 @@ PAGE_BFCM = """
   <p class="lede">You are buying the week your store makes its year. Here is what the alternatives cost.</p>
   <table class="bfcm-table">
     <tr><th>Option</th><th>Cost</th><th>Time to drafts</th></tr>
-    <tr><td>Email agency, one campaign</td><td>$2,500-5,000</td><td>2-3 weeks, with calls</td></tr>
-    <tr><td>Freelance copywriter</td><td>$800-1,500</td><td>5-7 days, with a brief you write</td></tr>
+    <tr><td>Email agency, one campaign</td><td>Four figures and up</td><td>Weeks, with calls</td></tr>
+    <tr><td>Freelance copywriter</td><td>Three to four figures</td><td>About a week, brief required</td></tr>
     <tr><td>$49 template pack</td><td>$49 + your weekend</td><td>You still write every word</td></tr>
     <tr class="us"><td><b>Campaign-in-a-Box</b></td><td><b>$499</b></td><td><b>48 hours, one field</b></td></tr>
   </table>
-  <p class="note">At a $52 average order, four extra orders covers it.</p>
+  <p class="note">At the sample store's $64 average order, eight extra orders covers it. The two market rows describe the shape of what agencies and freelancers charge, not quoted prices: ask either for a quote and check it against this page.</p>
 </section>
 
 <section>
   <div class="kicker"><span class="rh">// the promise</span></div>
-  <h2>If it does not fit your store, you do not pay for it.</h2>
-  <p class="lede">Full refund any time before we have started writing. Once the pack is delivered we do not refund it — you have the work. The one exception, and it is the one that matters: if the drafts get your product names, prices, or offer wrong, reply once within 72 hours and we refund in full. You keep the drafts either way. We would rather lose the $499 than have you send copy that embarrasses your store.</p>
+  <h2>If the drafts get your store wrong, you do not pay for it.</h2>
+  <p class="lede">Full refund any time before we email you the drafts. Once the drafts are delivered we do not refund them — you have the work. The one exception, and it is the one that matters: if the drafts get your product names, prices, or offer wrong, reply within 72 hours of delivery and we refund in full. You keep the drafts either way. We would rather lose the $499 than have you send copy that embarrasses your store.</p>
 </section>
 
 <section class="bfcm-faq">
   <div class="kicker"><span class="rh">// questions</span></div>
   <h2>Before you buy.</h2>
   <details><summary>Do you send the campaign for me?</summary><p>No. You get drafts. You paste, test, and send from your own account. That is deliberate: your list, your sender reputation, your compliance. We never ask for access to your store or your email platform.</p></details>
+  <details><summary>Who is the sender of record?</summary><p>You are. You send from your own Klaviyo or Shopify Email, so consent, the unsubscribe link, and the physical postal address in the footer are your duties. Every email in the pack ends with a <code>[YOUR POSTAL ADDRESS]</code> placeholder — fill it before your first send. The texts assume a documented opt-in you already hold; we cannot verify your list.</p></details>
   <details><summary>Which platform does this work with?</summary><p>Klaviyo, Shopify Email, Mailchimp, Omnisend, Brevo. The copy is plain text and HTML-ready; the merge tags are named so you can swap them in one pass.</p></details>
   <details><summary>Do I need to give you Shopify access?</summary><p>No. The only thing we need is your public store URL. We read what any visitor can read: your products, prices, shipping policy, and the copy on your product pages.</p></details>
   <details><summary>My store is not on Shopify. Does it still work?</summary><p>If your catalogue is public on the web, yes. The method does not depend on the platform.</p></details>
   <details><summary>What if I do not have an email list yet?</summary><p>Then this will not save your Black Friday, and you should not buy it. A campaign needs people to send to. Build the list first; buy this next year.</p></details>
-  <details><summary>When will I get it?</summary><p>Within 48 hours of your order. Order by November 20 to have the drafts in hand before the sale week starts.</p></details>
+  <details><summary>When will I get it?</summary><p>Within 48 hours of your order, or a full refund if we miss it. Order by November 20 to have the drafts in hand before the sale week starts.</p></details>
   <details><summary>Is this AI-generated slop?</summary><p>It is written by an agent, reviewed against your live product pages, and checked for names, prices, and shipping terms before it reaches you. The sample pack is the actual standard. Read it and decide.</p></details>
 </section>
 
 <section id="checkout">
   <div class="bfcm-band">
     <div class="kicker"><span class="ra">// start</span></div>
-    <h2>Five emails, three texts, three fixes. $499.</h2>
+    <h2>Five emails, three texts, five fixes. $499.</h2>
     <p>Orders close November 20 so the drafts land before Black Friday. After that the queue reopens December 1, which is too late for this year.</p>
     <div class="cta-row">
       <a class="btn btn-human" href="__CHECKOUT_URL__">Get my campaign — $499</a>
       <a class="btn btn-ghost" href="/bfcm/sample">Read the sample first →</a>
     </div>
-    <p class="note">Drafts only. Delivered within 48 hours. Full refund before we start; after delivery, refund only if the drafts get your products or prices wrong.</p>
+    <p class="note">Drafts only. Delivered within 48 hours, or a full refund if we miss it. Full refund any time before we email you the drafts; after delivery, a full refund only if the drafts get your product names, prices, or offer wrong and you reply within 72 hours of delivery.</p>
   </div>
 </section>
 
@@ -313,4 +314,4 @@ else:
     PAGE_BFCM = PAGE_BFCM.replace(
         '<a class="btn btn-human" href="__CHECKOUT_URL__">Get my campaign — $499</a>',
         '<span class="btn btn-human" role="link" tabindex="-1" aria-disabled="true" '
-        'style="opacity:.55;cursor:not-allowed">Checkout opens Thu · 9am ET</span>')
+        'style="opacity:.55;cursor:not-allowed">Read the sample — checkout opens soon</span>')
