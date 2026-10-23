@@ -13,6 +13,12 @@ deploy.sh
 # directory must ship. Negation must come AFTER `*.md` (later rule wins).
 !skill/*.md
 !skill/**/*.md
+# content/ is a served asset too: /bfcm/sample renders from
+# content/bfcm-sample.md. With only `*.md` and the skill/ negations, the file
+# never entered the image and production served "The sample pack is being
+# updated" while the same page rendered 4 tables locally (found 2026-10-22).
+!content/*.md
+!content/**/*.md
 tests/
 .claude/
 .claude-build-prompt-*.md
