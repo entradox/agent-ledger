@@ -1089,8 +1089,12 @@ POST /api/x402/agent-watch/probe   — {url} → MCP/agent endpoint probe: liven
                                       latency, tool count, auth metadata,
                                       price-challenge detection. Real MCP
                                       initialize handshake, not a ping.
-GET  /api/x402/agent-watch/census  — agent-economy census: how many known agent/
-                                      MCP endpoints are alive, dead or unknown.
+GET  /api/x402/agent-watch/census  — agent-economy census of known MCP/agent
+                                      endpoints: current totals PLUS the history
+                                      the free census cannot give — added[],
+                                      died[], the named dead list and
+                                      last_seen{} per endpoint. No cursor: the
+                                      service keeps the snapshots.
 POST /api/x402/trustscan/npm       — {package} → npm trust verdict: typosquat
                                       screen, deprecation, age, maintainers,
                                       weekly downloads, source link.

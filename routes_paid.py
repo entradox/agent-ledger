@@ -28,6 +28,8 @@ from pydantic import ValidationError
 import metrics
 import routes_satellite
 import x402_verify
+import ledger_engine
+import aw_census_delta
 from ledger_engine import (IdempotencyConflictError, IdempotencyKeyTooLongError,
                            error_envelope, idempotency_begin,
                            idempotency_release, idempotency_store)
@@ -37,6 +39,12 @@ router = APIRouter()
 PROBE_ROUTE = "POST /api/x402/agent-watch/probe"
 CENSUS_ROUTE = "GET /api/x402/agent-watch/census"
 TRUSTSCAN_ROUTE = "POST /api/x402/trustscan/npm"
+
+# The paid census needs the registry membership and the dead list, not just the
+# totals. Both live on the same upstream census service as AW_CENSUS_URL.
+AW_SERVICE_BASE = routes_satellite.AW_CENSUS_URL.rsplit("/v1/", 1)[0]
+AW_ENDPOINTS_URL = f"{AW_SERVICE_BASE}/v1/endpoints"
+AW_ALERTS_URL = f"{AW_SERVICE_BASE}/v1/alerts"
 
 
 def _settle(request: Request, route_key: str):
@@ -243,25 +251,42 @@ def paid_probe(request: Request, body: Any = Body(default=None)):
 
 @router.get("/api/x402/agent-watch/census")
 def paid_census(request: Request):
-    """x402-payable ecosystem census snapshot."""
+    """x402-payable ecosystem census — the totals AND the movement between snapshots.
+
+    The free route can only answer "right now": five totals, no history. This one
+    diffs the registry membership and the upstream dead list against the last
+    stored snapshot and returns added[] / died[] / dead[] / last_seen{} beside the
+    same five totals. Callers pass no cursor; the service keeps the history.
+    """
     result, unpaid = _settle(request, CENSUS_ROUTE)
     if unpaid is not None:
         return unpaid
     _check_recipient(result)
 
-    def work():
-        data, uerr = routes_satellite._get_json(
-            routes_satellite.AW_CENSUS_URL, timeout=20)
+    def _upstream(url: str, timeout: int, what: str) -> dict:
+        data, uerr = routes_satellite._get_json(url, timeout=timeout)
         if uerr or not data:
             raise HTTPException(502, detail=error_envelope(
-                502, "census backend unreachable right now — payment settled, "
+                502, f"{what} unreachable right now — payment settled, "
                      "retry with the same payment to be re-served",
                 error_type="api_error", code="upstream_unreachable"))
+        return data
+
+    def work():
+        data = _upstream(routes_satellite.AW_CENSUS_URL, 20, "census backend")
+        endpoints = _upstream(AW_ENDPOINTS_URL, 25, "census registry")
+        alerts = _upstream(AW_ALERTS_URL, 25, "census dead list")
+        delta = aw_census_delta.record(
+            aw_census_delta.snapshot_path(ledger_engine.DATA_DIR),
+            urls=endpoints.get("endpoints") or [],
+            dead_pairs=alerts.get("dead") or [],
+            dead_total=data.get("dead"),
+        )
         return {"ok": True, "census": {
             "total": data.get("total"), "alive": data.get("alive"),
             "dead": data.get("dead"), "unknown": data.get("unknown"),
             "pct_alive": data.get("pct_alive"),
-        }}
+        }, **delta}
 
     return _fulfill(result, "aw_census", work)
 

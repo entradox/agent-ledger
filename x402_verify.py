@@ -126,14 +126,24 @@ RESOURCE_ROUTES: dict = {
     },
     "GET /api/x402/agent-watch/census": {
         "price": X402_RESOURCE_PRICE,
-        "description": "Agent-economy census snapshot: how many known agent/"
-                       "MCP endpoints are alive, dead or unknown right now.",
+        "description": "Agent-economy census of known MCP/agent endpoints: the "
+                       "current totals plus the history the free census cannot "
+                       "give — endpoints added since the previous snapshot, "
+                       "endpoints that went dead or left the registry, the named "
+                       "dead list, and when each endpoint was last seen.",
         "service_name": "Agent Watch",
         "tags": ["mcp", "census", "agent-economy", "data"],
         "bazaar_in": {"type": "http", "method": "GET"},
         "bazaar_out": {"type": "json", "example": {
-            "ok": True, "census": {"total": 0, "alive": 0, "dead": 0,
-                                   "unknown": 0, "pct_alive": 0}}},
+            "ok": True,
+            "census": {"total": 0, "alive": 0, "dead": 0,
+                       "unknown": 0, "pct_alive": 0},
+            "added": [{"url": "https://example.com/mcp",
+                       "first_seen": "2026-11-10T18:00:00Z"}],
+            "died": [{"url": "https://gone.example/mcp", "reason": "gone",
+                      "last_seen": "2026-11-09T18:00:00Z"}],
+            "last_seen": {"https://example.com/mcp": {
+                "at": "2026-11-10T18:00:00Z", "state": "not_dead"}}}},
     },
     "POST /api/x402/trustscan/npm": {
         "price": X402_RESOURCE_PRICE,

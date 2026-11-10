@@ -63,6 +63,32 @@ def _paid(monkeypatch, wallet="0xBUYER", tx="0xTX1",
     monkeypatch.setattr("x402_verify.verify_payment", fake)
 
 
+def _aw_feeds(census=None, endpoints=None, alerts=None, calls=None):
+    """URL-aware fake for the three upstream feeds the paid census reads.
+
+    The paid census needs the totals, the registry membership and the dead list;
+    a single-shape stub would silently hand the registry feed a census body.
+    """
+    census = census if census is not None else {
+        "total": 1, "alive": 1, "dead": 0, "unknown": 0, "pct_alive": 100.0}
+    endpoints = endpoints if endpoints is not None else {
+        "count": 1, "endpoints": ["https://a/mcp"]}
+    alerts = alerts if alerts is not None else {
+        "status": "all_alive", "count": 0, "dead": []}
+
+    def fake_get(url, timeout=15):
+        if calls is not None:
+            calls["n"] = calls.get("n", 0) + 1
+        if url.endswith("/v1/census"):
+            return census, None
+        if url.endswith("/v1/endpoints"):
+            return endpoints, None
+        if url.endswith("/v1/alerts"):
+            return alerts, None
+        return None, "unexpected url"
+    return fake_get
+
+
 # ── unpaid → 402 ─────────────────────────────────────────────────────────────
 
 def test_probe_unpaid_returns_sdk_402(client, monkeypatch):
@@ -178,9 +204,9 @@ def test_census_paid_returns_census(client, monkeypatch):
     c, _ = client
     captured = {}
     _paid(monkeypatch, captured=captured)
-    monkeypatch.setattr("routes_satellite._get_json", lambda *a, **k: (
-        {"total": 500, "alive": 120, "dead": 300, "unknown": 80,
-         "pct_alive": 24.0}, None))
+    monkeypatch.setattr("routes_satellite._get_json", _aw_feeds(census={
+        "total": 500, "alive": 120, "dead": 300, "unknown": 80,
+        "pct_alive": 24.0}))
     r = c.get("/api/x402/agent-watch/census", headers={"X-PAYMENT": "signed"})
     assert r.status_code == 200
     assert r.json()["census"]["alive"] == 120
@@ -206,16 +232,15 @@ def test_trustscan_paid_returns_verdict(client, monkeypatch):
 def test_replayed_tx_serves_cached_resource_no_double_upstream(client, monkeypatch):
     c, _ = client
     _paid(monkeypatch, tx="0xREPLAY")
-    calls = {"n": 0}
-    def fake_get(*a, **k):
-        calls["n"] += 1
-        return ({"total": 5, "alive": 3, "dead": 1, "unknown": 1,
-                 "pct_alive": 60.0}, None)
-    monkeypatch.setattr("routes_satellite._get_json", fake_get)
+    calls = {}
+    monkeypatch.setattr("routes_satellite._get_json",
+                        _aw_feeds(census={
+                            "total": 5, "alive": 3, "dead": 1, "unknown": 1,
+                            "pct_alive": 60.0}, calls=calls))
     r1 = c.get("/api/x402/agent-watch/census", headers={"X-PAYMENT": "p1"})
     r2 = c.get("/api/x402/agent-watch/census", headers={"X-PAYMENT": "p2"})
     assert r1.status_code == r2.status_code == 200
-    assert calls["n"] == 1, "replay must serve the cached resource"
+    assert calls["n"] == 3, "replay must serve the cached resource"
     assert r2.json() == r1.json()
 
 
@@ -257,12 +282,13 @@ def test_upstream_failure_after_settlement_is_re_servable(client, monkeypatch):
     c, _ = client
     _paid(monkeypatch, tx="0xFLAKY")
     state = {"fail": True, "n": 0}
-    def flaky(*a, **k):
+    ok = _aw_feeds(census={"total": 9, "alive": 9, "dead": 0, "unknown": 0,
+                           "pct_alive": 100.0})
+    def flaky(url, timeout=15):
         state["n"] += 1
         if state["fail"]:
             return (None, "unreachable")
-        return ({"total": 9, "alive": 9, "dead": 0, "unknown": 0,
-                 "pct_alive": 100.0}, None)
+        return ok(url, timeout=timeout)
     monkeypatch.setattr("routes_satellite._get_json", flaky)
     r1 = c.get("/api/x402/agent-watch/census", headers={"X-PAYMENT": "p"})
     assert r1.status_code == 502
@@ -270,7 +296,7 @@ def test_upstream_failure_after_settlement_is_re_servable(client, monkeypatch):
     r2 = c.get("/api/x402/agent-watch/census", headers={"X-PAYMENT": "p"})
     assert r2.status_code == 200
     assert r2.json()["census"]["total"] == 9
-    assert state["n"] == 2
+    assert state["n"] == 4, "the retry must re-run the feeds, not a cache"
 
 
 def test_settled_resource_is_recorded_with_resource_tag(client, monkeypatch):
@@ -278,9 +304,8 @@ def test_settled_resource_is_recorded_with_resource_tag(client, monkeypatch):
     per-call demand (the watch ping reads x402_paid_calls at /v1/metrics)."""
     c, api_server = client
     _paid(monkeypatch, wallet="0xREPEATER", tx="0xTAG1")
-    monkeypatch.setattr("routes_satellite._get_json", lambda *a, **k: (
-        {"total": 1, "alive": 1, "dead": 0, "unknown": 0, "pct_alive": 100.0},
-        None))
+    monkeypatch.setattr("routes_satellite._get_json", _aw_feeds(census={
+        "total": 1, "alive": 1, "dead": 0, "unknown": 0, "pct_alive": 100.0}))
     r = c.get("/api/x402/agent-watch/census", headers={"X-PAYMENT": "p"})
     assert r.status_code == 200
     import metrics
@@ -294,9 +319,8 @@ def test_repeat_buyer_is_counted(client, monkeypatch):
     """The card's pass signal: the SAME wallet settling twice for a resource
     shows up as a repeat buyer, not just two settlements."""
     c, _ = client
-    monkeypatch.setattr("routes_satellite._get_json", lambda *a, **k: (
-        {"total": 1, "alive": 1, "dead": 0, "unknown": 0, "pct_alive": 100.0},
-        None))
+    monkeypatch.setattr("routes_satellite._get_json", _aw_feeds(census={
+        "total": 1, "alive": 1, "dead": 0, "unknown": 0, "pct_alive": 100.0}))
     _paid(monkeypatch, wallet="0xREPEATER", tx="0xTA")
     c.get("/api/x402/agent-watch/census", headers={"X-PAYMENT": "p1"})
     _paid(monkeypatch, wallet="0xREPEATER", tx="0xTB")
