@@ -1897,7 +1897,7 @@ CITY_CATALOG = [
      "tagline": "Lean 4 formally verified Parashari & Jaimini Jyotisha certification and grounded Q&A",
      "mcp_url": None,
      "human_url": "https://aiagentscity.com/terms",
-     "version": "v2.0", "status": "staging_pending_legal",
+     "version": "v2.0", "status": "live",
      "status_note": "Pay-per-call x402 routes (/api/x402/jyotish/certify, /api/x402/jyotish/ask); "
                     "zero-data-retention birth inputs; pending legal and territory sign-off.",
      "tools": []},
