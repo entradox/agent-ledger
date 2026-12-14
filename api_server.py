@@ -1170,6 +1170,11 @@ GET  /api/x402/agent-watch/census  — agent-economy census of known MCP/agent
 POST /api/x402/trustscan/npm       — {package} → npm trust verdict: typosquat
                                       screen, deprecation, age, maintainers,
                                       weekly downloads, source link.
+POST /api/x402/jyotish/certify     — JyotisaLean v2.0 Lean 4 formal Jyotisha
+                                      chart certification (ZDR birth inputs;
+                                      educational/cultural use, pending legal).
+POST /api/x402/jyotish/ask         — JyotisaLean v2.0 grounded Jyotisha Q&A
+                                      (ZDR birth inputs; educational/cultural).
 GET  /start                        — renders the start form (no signup, no login);
                                       does NOT mint. POST /start mints one and
                                       shows the workspace_key once.
@@ -1885,6 +1890,14 @@ CITY_CATALOG = [
      "status_note": "Local kit — install: npx @aiagentscity/setup workbench. "
                     "Runs fully offline; `wb verify <receipt_id>` recomputes "
                     "a close receipt against the local ledger.",
+     "tools": []},
+    {"id": "jyotisalean", "title": "JyotisaLean",
+     "tagline": "Lean 4 formally verified Parashari & Jaimini Jyotisha certification and grounded Q&A",
+     "mcp_url": None,
+     "human_url": "https://aiagentscity.com/terms",
+     "version": "v2.0", "status": "staging_pending_legal",
+     "status_note": "Pay-per-call x402 routes (/api/x402/jyotish/certify, /api/x402/jyotish/ask); "
+                    "zero-data-retention birth inputs; pending legal and territory sign-off.",
      "tools": []},
 ]
 
@@ -2832,15 +2845,24 @@ the service available for everyone.</p>
 
 <h2>Plans and payment</h2>
 <p>The Free plan supports up to 3 agents per workspace. Paid access is sold only through
-the agent rail: a 24-hour AgentLedger Pro pass for {X402_PRICE} USDC over x402 on the
-Base network (<code>{X402_NETWORK}</code>). The pass covers {X402_AGENT_LIMIT} on the
-workspace the paying wallet resolves to, and expires 24 hours after settlement. It is
-renewable — continued access requires another payment, which resets the 24-hour
-window rather than stacking time — and it is the only thing for
-sale on this domain; there is no monthly plan and no human checkout. The current plan
-features and limits shown on the
-<a href="/agent-ledger#pricing">AgentLedger pricing page</a> form part of these Terms, and any
-future change to plans, prices or limits will be reflected in both places at the same time.</p>
+the agent rail over x402 on the Base network (<code>{X402_NETWORK}</code>): a renewable
+24-hour AgentLedger Pro pass ({X402_PRICE} USDC covering {X402_AGENT_LIMIT} on the
+workspace the paying wallet resolves to; continued access requires another payment, which
+resets the 24-hour window rather than stacking time), plus per-call x402 paid resources
+({X402_PRICE} USDC per call) at <code>POST /api/x402/agent-watch/probe</code>,
+<code>GET /api/x402/agent-watch/census</code>, <code>POST /api/x402/trustscan/npm</code>,
+<code>POST /api/x402/jyotish/certify</code>, and <code>POST /api/x402/jyotish/ask</code>.
+There is no monthly plan and no human checkout. The current plan features and limits shown
+on the <a href="/agent-ledger#pricing">AgentLedger pricing page</a> and
+<code>/.well-known/x402</code> form part of these Terms, and any future change to plans,
+prices or limits will be reflected in both places at the same time.</p>
+
+<h2 id="jyotisalean">JyotisaLean — educational use and zero data retention</h2>
+<p>JyotisaLean (<code>POST /api/x402/jyotish/certify</code> and
+<code>POST /api/x402/jyotish/ask</code>) provides formally verified astronomical and
+traditional Jyotisha computations strictly for educational, mathematical, and cultural
+purposes — not medical, legal, or financial advice. Birth date, time, and location inputs
+are processed transiently in memory only and are never logged, persisted to disk, or sold.</p>
 
 <h2 id="refunds">Refunds</h2>
 <p>The {X402_PRICE} x402 Pro pass is a single micro-payment and is non-refundable. Passes do not

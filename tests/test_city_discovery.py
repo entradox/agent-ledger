@@ -34,15 +34,16 @@ import api_server
 # workbench-kit has no MCP by design (local kit), so the MCP server catalog
 # is the product set minus it — two sets, each frozen on purpose.
 EXPECTED_PRODUCT_IDS = {"agent-ledger", "agent-watch", "perimeter-watch",
-                        "cited", "trustscan", "benefits-city", "workbench-kit"}
-EXPECTED_MCP_SERVER_IDS = EXPECTED_PRODUCT_IDS - {"workbench-kit"}
-EXPECTED_COUNT = 7
+                        "cited", "trustscan", "benefits-city", "workbench-kit", "jyotisalean"}
+EXPECTED_MCP_SERVER_IDS = EXPECTED_PRODUCT_IDS - {"workbench-kit", "jyotisalean"}
+EXPECTED_COUNT = 8
 EXPECTED_MCP_COUNT = 6
 # Tool counts per product, as actually served. A count that silently drops is a
 # user-visible regression on a public surface.
 EXPECTED_TOOL_COUNTS = {
     "agent-ledger": 18, "agent-watch": 8, "perimeter-watch": 6,
     "cited": 9, "trustscan": 4, "benefits-city": 6, "workbench-kit": 0,
+    "jyotisalean": 0,
 }
 
 

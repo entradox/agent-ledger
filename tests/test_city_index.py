@@ -49,7 +49,7 @@ def test_the_indexed_set_is_the_live_seven_not_the_whole_registry():
     present, agent-compass (parked, no live endpoint) absent."""
     ids = {p["id"] for p in city_index.products()}
     assert ids == {"agent-ledger", "agent-watch", "perimeter-watch", "cited",
-                   "trustscan", "benefits-city", "workbench-kit"}
+                   "trustscan", "benefits-city", "workbench-kit", "jyotisalean"}
     assert "agent-compass" not in ids
 
 
@@ -203,7 +203,7 @@ def test_an_agent_can_classify_every_product_in_one_pass(client):
     outcome = {p["id"] for p in d["products"] if p["slot"] == "outcome"}
     inward = {p["id"] for p in d["products"] if p["direction"] == "inward"}
     assert trust == {"trustscan", "agent-watch", "perimeter-watch"}
-    assert outcome == {"agent-ledger", "benefits-city", "cited"}
+    assert outcome == {"agent-ledger", "benefits-city", "cited", "jyotisalean"}
     assert inward == {"workbench-kit"}
     # And each is connectable in the same pass.
     assert all(p["connect"] for p in d["products"])
