@@ -437,3 +437,152 @@ def test_mint_route_still_mints(client, monkeypatch):
     r = c.post("/v1/billing/x402", headers={"X-PAYMENT": "fake"})
     assert r.status_code == 200
     assert "workspace_key" in r.json()
+
+
+# ── JyotisaLean paid x402 resources (D-3993 price-first compliant) ───────────
+
+_JYOTISH_BIRTH = {
+    "dob": "1990-08-15",
+    "tob": "06:30",
+    "lat": 28.6139,
+    "lng": 77.2090,
+    "tz": "Asia/Kolkata",
+}
+
+
+def test_jyotish_unpaid_quotes_402_even_with_empty_body(client, monkeypatch):
+    c, _ = client
+    cap = {}
+    _unpaid(monkeypatch, captured=cap)
+    r1 = c.post("/api/x402/jyotish/certify")
+    assert r1.status_code == 402
+    assert r1.headers.get("payment-required") == "xyz"
+    assert cap["route_key"] == "POST /api/x402/jyotish/certify"
+    r2 = c.post("/api/x402/jyotish/ask", json={})
+    assert r2.status_code == 402
+    assert cap["route_key"] == "POST /api/x402/jyotish/ask"
+
+
+def test_jyotish_paid_bad_input_is_free_422_never_charged(client, monkeypatch):
+    c, _ = client
+    monkeypatch.setenv("JYOTISH_B2B_API_KEY", "test-jyotish-token")
+    called = {"n": 0}
+    monkeypatch.setattr("x402_verify.verify_payment",
+                        lambda *a, **k: called.update(n=called["n"] + 1))
+    r1 = c.post("/api/x402/jyotish/certify",
+                json=dict(_JYOTISH_BIRTH, dob="15/08/1990"),
+                headers={"X-PAYMENT": "fake"})
+    r2 = c.post("/api/x402/jyotish/ask",
+                json={"question": "   ", "birth_data": _JYOTISH_BIRTH},
+                headers={"PAYMENT-SIGNATURE": "fake"})
+    assert r1.status_code == 422
+    assert r2.status_code == 422
+    assert called["n"] == 0
+
+
+def test_jyotish_missing_api_key_is_free_503_never_charged(client, monkeypatch):
+    c, _ = client
+    monkeypatch.delenv("JYOTISH_B2B_API_KEY", raising=False)
+    called = {"n": 0}
+    monkeypatch.setattr("x402_verify.verify_payment",
+                        lambda *a, **k: called.update(n=called["n"] + 1))
+    r = c.post("/api/x402/jyotish/certify", json=_JYOTISH_BIRTH,
+               headers={"PAYMENT-SIGNATURE": "fake"})
+    assert r.status_code == 503
+    assert called["n"] == 0
+
+
+def test_jyotish_certify_paid_and_replay_and_upstream_retry(client, monkeypatch):
+    c, _ = client
+    import routes_paid
+    monkeypatch.setenv("JYOTISH_B2B_API_KEY", "test-jyotish-token")
+    cap = {}
+    _paid(monkeypatch, tx="0xJYOTISHCERT1", captured=cap)
+    calls = {"n": 0, "path": None, "api_key": None}
+
+    def fake_post(path, payload, api_key, timeout=60):
+        calls["n"] += 1
+        calls["path"] = path
+        calls["api_key"] = api_key
+        return ({
+            "birth_data": payload,
+            "deterministic": True,
+            "lean_verified": True,
+            "sav_total": 337,
+            "active_rules_count": 14,
+            "cancelled_rules": ["KujaDosha"],
+            "certificate": {"savTotal": 337},
+        }, None)
+
+    monkeypatch.setattr(routes_paid, "_post_jyotish", fake_post)
+    r1 = c.post("/api/x402/jyotish/certify", json=_JYOTISH_BIRTH,
+                headers={"PAYMENT-SIGNATURE": "signed"})
+    assert r1.status_code == 200
+    assert r1.json()["sav_total"] == 337
+    assert r1.json()["lean_verified"] is True
+    assert r1.headers.get("payment-response") == "abc"
+    assert cap["route_key"] == "POST /api/x402/jyotish/certify"
+    assert calls["path"] == "/api/b2b/certify-chart"
+    assert calls["api_key"] == "test-jyotish-token"
+
+    r2 = c.post("/api/x402/jyotish/certify", json=_JYOTISH_BIRTH,
+                headers={"PAYMENT-SIGNATURE": "signed"})
+    assert r2.status_code == 200
+    assert calls["n"] == 1
+    assert r2.json() == r1.json()
+
+    _paid(monkeypatch, tx="0xJYOTISHFLAKY")
+    state = {"fail": True, "n": 0}
+
+    def flaky(*a, **k):
+        state["n"] += 1
+        if state["fail"]:
+            return (None, "upstream HTTP 503")
+        return ({"lean_verified": True, "sav_total": 337,
+                 "active_rules_count": 9, "cancelled_rules": [],
+                 "certificate": {"savTotal": 337}}, None)
+
+    monkeypatch.setattr(routes_paid, "_post_jyotish", flaky)
+    f1 = c.post("/api/x402/jyotish/certify", json=_JYOTISH_BIRTH,
+                headers={"X-PAYMENT": "p"})
+    assert f1.status_code == 502
+    state["fail"] = False
+    f2 = c.post("/api/x402/jyotish/certify", json=_JYOTISH_BIRTH,
+                headers={"X-PAYMENT": "p"})
+    assert f2.status_code == 200
+    assert state["n"] == 2
+
+
+def test_jyotish_ask_paid_and_openapi(client, monkeypatch):
+    c, _ = client
+    import routes_paid
+    monkeypatch.setenv("JYOTISH_B2B_API_KEY", "test-jyotish-token")
+    cap = {}
+    _paid(monkeypatch, tx="0xJYOTISHASK1", captured=cap)
+    monkeypatch.setattr(
+        routes_paid, "_post_jyotish",
+        lambda path, payload, api_key, timeout=60: ({
+            "answer": "Saturn is strong in the 10th house (BPHS p. 112).",
+            "citation_status": "VERIFIED",
+            "citation_resolved": 1,
+            "citation_total": 1,
+            "citations": [{"work": "BPHS", "page": 112, "resolved": True}],
+            "accuracy_gate": {"notes": "verified"},
+        }, None),
+    )
+    r = c.post("/api/x402/jyotish/ask",
+               json={"question": "How is my career?",
+                     "birth_data": _JYOTISH_BIRTH, "lang": "en"},
+               headers={"PAYMENT-SIGNATURE": "signed"})
+    assert r.status_code == 200
+    assert r.json()["citation_status"] == "VERIFIED"
+    assert cap["route_key"] == "POST /api/x402/jyotish/ask"
+
+    oa = c.get("/openapi.json")
+    assert oa.status_code == 200
+    paths = oa.json()["paths"]
+    expected = float(str(x402_verify.X402_RESOURCE_PRICE).lstrip("$"))
+    for path in ("/api/x402/jyotish/certify", "/api/x402/jyotish/ask"):
+        op = paths[path]["post"]
+        assert "402" in op["responses"]
+        assert op["x-payment-info"]["x402"]["priceUsd"] == expected

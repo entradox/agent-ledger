@@ -158,6 +158,42 @@ RESOURCE_ROUTES: dict = {
             "ok": True, "found": True, "package": "express",
             "summary": "established package"}},
     },
+    "POST /api/x402/jyotish/certify": {
+        "price": X402_RESOURCE_PRICE,
+        "description": "Formally certify a Vedic birth chart with the compiled "
+                       "Lean 4.24.0 JyotisaLean kernel: True Chitra Paksha "
+                       "positions, SAV=337 conservation check, active yogas, "
+                       "and cancelled doshas.",
+        "service_name": "JyotisaLean",
+        "tags": ["jyotish", "vedic-astrology", "lean4", "verification",
+                 "agent-economy"],
+        "bazaar_in": {"type": "http", "method": "POST", "bodyType": "json",
+                      "body": {"dob": "1990-08-15", "tob": "06:30",
+                               "lat": 28.6139, "lng": 77.2090,
+                               "tz": "Asia/Kolkata"}},
+        "bazaar_out": {"type": "json", "example": {
+            "ok": True, "lean_verified": True, "sav_total": 337,
+            "active_rules_count": 12, "cancelled_rules": []}},
+    },
+    "POST /api/x402/jyotish/ask": {
+        "price": X402_RESOURCE_PRICE,
+        "description": "Answer a Vedic astrology question grounded in a "
+                       "verified birth chart with classical BPHS/Phaladeepika "
+                       "corpus citation verification.",
+        "service_name": "JyotisaLean",
+        "tags": ["jyotish", "vedic-astrology", "lean4", "citations",
+                 "agent-economy"],
+        "bazaar_in": {"type": "http", "method": "POST", "bodyType": "json",
+                      "body": {
+                          "question": "What does my current dasha indicate for career?",
+                          "birth_data": {"dob": "1990-08-15", "tob": "06:30",
+                                         "lat": 28.6139, "lng": 77.2090,
+                                         "tz": "Asia/Kolkata"},
+                          "lang": "en"}},
+        "bazaar_out": {"type": "json", "example": {
+            "ok": True, "answer": "...", "citation_status": "VERIFIED",
+            "citation_resolved": 2, "citation_total": 2}},
+    },
 }
 
 

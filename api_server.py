@@ -1170,11 +1170,13 @@ GET  /api/x402/agent-watch/census  — agent-economy census of known MCP/agent
 POST /api/x402/trustscan/npm       — {package} → npm trust verdict: typosquat
                                       screen, deprecation, age, maintainers,
                                       weekly downloads, source link.
-POST /api/x402/jyotish/certify     — JyotisaLean v2.0 Lean 4 formal Jyotisha
-                                      chart certification (ZDR birth inputs;
-                                      educational/cultural use, pending legal).
-POST /api/x402/jyotish/ask         — JyotisaLean v2.0 grounded Jyotisha Q&A
-                                      (ZDR birth inputs; educational/cultural).
+POST /api/x402/jyotish/certify     — {dob, tob, lat, lng, tz} → JyotisaLean v2.0
+                                      Lean 4.24.0 formal birth-chart certificate
+                                      (SAV=337 conservation, active yogas,
+                                      cancelled doshas; ZDR birth inputs).
+POST /api/x402/jyotish/ask         — {question, birth_data, lang} → JyotisaLean v2.0
+                                      grounded Vedic astrology reading with
+                                      BPHS/Phaladeepika corpus citations.
 GET  /start                        — renders the start form (no signup, no login);
                                       does NOT mint. POST /start mints one and
                                       shows the workspace_key once.
