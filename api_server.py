@@ -94,6 +94,20 @@ def _augmented_openapi():
                 }}},
             }
             resp = op.setdefault("responses", {})
+            resp["200"] = {
+                "description": "Paid Pro pass minted or renewed for the paying wallet.",
+                "content": {"application/json": {"schema": {
+                    "type": "object",
+                    "required": ["workspace_id", "plan", "pro_until"],
+                    "properties": {
+                        "workspace_id": {"type": "string"},
+                        "workspace_key": {"type": "string"},
+                        "plan": {"type": "string"},
+                        "pro_until": {"type": "string"},
+                        "tx_hash": {"type": "string"},
+                    },
+                }}},
+            }
             resp["402"] = {
                 "description": (
                     "Payment required. The PAYMENT-REQUIRED response header "
@@ -145,6 +159,64 @@ def _augmented_openapi():
             pop = schema["paths"].get(rpath, {}).get(rmethod)
             if pop is None:
                 continue
+            _r200 = {
+                "/api/x402/agent-watch/probe": {
+                    "type": "object",
+                    "required": ["url", "alive", "latency_ms", "tools"],
+                    "properties": {
+                        "url": {"type": "string"},
+                        "alive": {"type": "boolean"},
+                        "latency_ms": {"type": "number"},
+                        "tools": {"type": "array", "items": {"type": "string"}},
+                        "tx_hash": {"type": "string"},
+                    },
+                },
+                "/api/x402/agent-watch/census": {
+                    "type": "object",
+                    "required": ["alive", "dead", "unknown", "added", "died", "last_seen"],
+                    "properties": {
+                        "alive": {"type": "integer"},
+                        "dead": {"type": "integer"},
+                        "unknown": {"type": "integer"},
+                        "added": {"type": "array", "items": {"type": "string"}},
+                        "died": {"type": "array", "items": {"type": "string"}},
+                        "last_seen": {"type": "object"},
+                    },
+                },
+                "/api/x402/trustscan/npm": {
+                    "type": "object",
+                    "required": ["package", "score", "grade", "findings"],
+                    "properties": {
+                        "package": {"type": "string"},
+                        "score": {"type": "integer"},
+                        "grade": {"type": "string"},
+                        "findings": {"type": "array", "items": {"type": "object"}},
+                    },
+                },
+                "/api/x402/jyotish/certify": {
+                    "type": "object",
+                    "required": ["verified", "sav_total", "proof_hash"],
+                    "properties": {
+                        "verified": {"type": "boolean"},
+                        "sav_total": {"type": "integer"},
+                        "proof_hash": {"type": "string"},
+                    },
+                },
+                "/api/x402/jyotish/ask": {
+                    "type": "object",
+                    "required": ["answer", "grounded", "citations"],
+                    "properties": {
+                        "answer": {"type": "string"},
+                        "grounded": {"type": "boolean"},
+                        "citations": {"type": "array", "items": {"type": "string"}},
+                    },
+                },
+            }
+            pop.setdefault("responses", {})["200"] = {
+                "description": f"Successful paid {spec['service_name']} response.",
+                "content": {"application/json": {"schema": _r200.get(
+                    rpath, {"type": "object", "properties": {"ok": {"type": "boolean"}}})}},
+            }
             pop.setdefault("responses", {})["402"] = {
                 "description": (
                     "Payment required. The PAYMENT-REQUIRED response header "
