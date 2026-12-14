@@ -18,12 +18,17 @@ Money discipline, same as POST /v1/billing/x402:
 """
 from __future__ import annotations
 
+import json
 import os
-from typing import Any
+import re
+import urllib.error
+import urllib.request
+from datetime import datetime
+from typing import Any, Union
 
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 import metrics
 import routes_satellite
@@ -37,6 +42,12 @@ router = APIRouter()
 PROBE_ROUTE = "POST /api/x402/agent-watch/probe"
 CENSUS_ROUTE = "GET /api/x402/agent-watch/census"
 TRUSTSCAN_ROUTE = "POST /api/x402/trustscan/npm"
+JYOTISH_CERTIFY_ROUTE = "POST /api/x402/jyotish/certify"
+JYOTISH_ASK_ROUTE = "POST /api/x402/jyotish/ask"
+
+JYOTISH_API_BASE = os.environ.get(
+    "JYOTISH_API_BASE", "https://anagata-api.fly.dev"
+).rstrip("/")
 
 
 def _settle(request: Request, route_key: str):
@@ -314,3 +325,221 @@ def paid_trustscan_npm(request: Request, body: Any = Body(default=None)):
         return res
 
     return _fulfill(result, "trustscan_npm", work)
+
+
+# ── JyotisaLean: paid Lean 4 certification & grounded Q&A ───────────────────
+
+class JyotishBirthData(BaseModel):
+    dob: str
+    tob: str
+    lat: float
+    lng: float
+    tz: Union[float, int, str]
+
+
+class JyotishAskRequest(BaseModel):
+    question: str
+    birth_data: JyotishBirthData
+    lang: str = "en"
+
+
+def _validate_jyotish_birth(b: JyotishBirthData) -> str | None:
+    """Validate birth data before charging so malformed inputs return a free 422."""
+    dob = (b.dob or "").strip()
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", dob):
+        return "'dob' must be a date in YYYY-MM-DD format."
+    try:
+        datetime.strptime(dob, "%Y-%m-%d")
+    except ValueError:
+        return "'dob' must be a real calendar date in YYYY-MM-DD format."
+    if not 1800 <= int(dob[:4]) <= 2100:
+        return "'dob' year must be between 1800 and 2100."
+    tob = (b.tob or "").strip()
+    if not re.match(r"^\d{1,2}:\d{2}$", tob):
+        return "'tob' must be a time in HH:MM (24h) format."
+    hh, mm = tob.split(":")
+    if not (0 <= int(hh) <= 23 and 0 <= int(mm) <= 59):
+        return "'tob' hour must be 00-23 and minute 00-59."
+    if not (-90.0 <= b.lat <= 90.0):
+        return "'lat' must be between -90 and 90."
+    if not (-180.0 <= b.lng <= 180.0):
+        return "'lng' must be between -180 and 180."
+    if isinstance(b.tz, bool):
+        return "'tz' must be a numeric UTC offset or an IANA zone name."
+    if isinstance(b.tz, (int, float)) and not (-12.0 <= b.tz <= 14.0):
+        return "'tz' numeric offset must be between -12 and 14 hours."
+    if isinstance(b.tz, str) and not b.tz.strip():
+        return "'tz' must be a non-empty IANA zone name or numeric UTC offset."
+    return None
+
+
+def _post_jyotish(path: str, payload: dict, api_key: str,
+                  timeout: int = 60) -> tuple[dict | None, str | None]:
+    """POST JSON to the upstream JyotisaLean B2B API with X-API-Key auth."""
+    base = os.environ.get("JYOTISH_API_BASE", JYOTISH_API_BASE).rstrip("/")
+    url = f"{base}{path}"
+    raw = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=raw,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "X-API-Key": api_key,
+            "User-Agent": "agent-ledger-x402/1.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if not isinstance(data, dict):
+                return None, "invalid upstream response"
+            return data, None
+    except urllib.error.HTTPError as e:
+        return None, f"upstream HTTP {e.code}"
+    except Exception as e:
+        return None, str(e)
+
+
+@router.post(
+    "/api/x402/jyotish/certify",
+    openapi_extra={"requestBody": {
+        "required": True,
+        "content": {"application/json": {
+            "schema": JyotishBirthData.model_json_schema()}}}},
+)
+def paid_jyotish_certify(request: Request, body: Any = Body(default=None)):
+    """x402-payable Lean 4.24.0 JyotisaLean birth chart certification.
+
+    D-3993 ordering: quote 402 price before judging body for unpaid callers;
+    validate body and upstream key BEFORE settling for paying callers.
+    """
+    if not _payment_offered(request):
+        return _challenge(request, JYOTISH_CERTIFY_ROUTE)
+
+    try:
+        req = JyotishBirthData.model_validate(body or {})
+    except ValidationError as exc:
+        return _invalid_body(exc)
+    err = _validate_jyotish_birth(req)
+    if err:
+        return JSONResponse({"ok": False, "error": err}, status_code=422)
+    api_key = os.environ.get("JYOTISH_B2B_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(503, detail=error_envelope(
+            503, "jyotish backend not configured — nothing was settled",
+            error_type="api_error", code="jyotish_not_configured"))
+    result, unpaid = _settle(request, JYOTISH_CERTIFY_ROUTE)
+    if unpaid is not None:
+        return unpaid
+    _check_recipient(result)
+
+    payload = {
+        "dob": req.dob.strip(),
+        "tob": req.tob.strip(),
+        "lat": req.lat,
+        "lng": req.lng,
+        "tz": req.tz.strip() if isinstance(req.tz, str) else req.tz,
+    }
+
+    def work():
+        data, uerr = _post_jyotish(
+            "/api/b2b/certify-chart", payload, api_key, timeout=45)
+        if uerr or not data:
+            raise HTTPException(502, detail=error_envelope(
+                502, "jyotish certification backend unreachable right now — "
+                     "payment settled, retry with the same payment to be "
+                     "re-served",
+                error_type="api_error", code="upstream_unreachable"))
+        return {
+            "ok": True,
+            "deterministic": data.get("deterministic", True),
+            "lean_verified": data.get("lean_verified"),
+            "sav_total": data.get("sav_total"),
+            "active_rules_count": data.get("active_rules_count"),
+            "cancelled_rules": data.get("cancelled_rules", []),
+            "birth_data": data.get("birth_data", payload),
+            "certificate": data.get("certificate"),
+        }
+
+    return _fulfill(result, "jyotish_certify", work)
+
+
+@router.post(
+    "/api/x402/jyotish/ask",
+    openapi_extra={"requestBody": {
+        "required": True,
+        "content": {"application/json": {
+            "schema": JyotishAskRequest.model_json_schema()}}}},
+)
+def paid_jyotish_ask(request: Request, body: Any = Body(default=None)):
+    """x402-payable grounded Jyotish Q&A with classical corpus citation checks.
+
+    D-3993 ordering: quote 402 price before judging body for unpaid callers;
+    validate body and upstream key BEFORE settling for paying callers.
+    """
+    if not _payment_offered(request):
+        return _challenge(request, JYOTISH_ASK_ROUTE)
+
+    try:
+        req = JyotishAskRequest.model_validate(body or {})
+    except ValidationError as exc:
+        return _invalid_body(exc)
+    question = (req.question or "").strip()
+    if not question:
+        return JSONResponse({"ok": False, "error": "'question' must be non-empty."},
+                            status_code=422)
+    if len(question) > 4000:
+        return JSONResponse({"ok": False, "error": "'question' must be at most 4000 characters."},
+                            status_code=422)
+    err = _validate_jyotish_birth(req.birth_data)
+    if err:
+        return JSONResponse({"ok": False, "error": err}, status_code=422)
+    lang = (req.lang or "en").strip().lower()
+    if lang not in ("en", "hi"):
+        return JSONResponse({"ok": False, "error": "'lang' must be 'en' or 'hi'."},
+                            status_code=422)
+    api_key = os.environ.get("JYOTISH_B2B_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(503, detail=error_envelope(
+            503, "jyotish backend not configured — nothing was settled",
+            error_type="api_error", code="jyotish_not_configured"))
+    result, unpaid = _settle(request, JYOTISH_ASK_ROUTE)
+    if unpaid is not None:
+        return unpaid
+    _check_recipient(result)
+
+    b = req.birth_data
+    payload = {
+        "question": question,
+        "birth_data": {
+            "dob": b.dob.strip(),
+            "tob": b.tob.strip(),
+            "lat": b.lat,
+            "lng": b.lng,
+            "tz": b.tz.strip() if isinstance(b.tz, str) else b.tz,
+        },
+        "lang": lang,
+    }
+
+    def work():
+        data, uerr = _post_jyotish(
+            "/api/b2b/ask", payload, api_key, timeout=95)
+        if uerr or not data:
+            raise HTTPException(502, detail=error_envelope(
+                502, "jyotish Q&A backend unreachable right now — "
+                     "payment settled, retry with the same payment to be "
+                     "re-served",
+                error_type="api_error", code="upstream_unreachable"))
+        return {
+            "ok": True,
+            "answer": data.get("answer"),
+            "citation_status": data.get("citation_status"),
+            "citation_resolved": data.get("citation_resolved"),
+            "citation_total": data.get("citation_total"),
+            "citations": data.get("citations", []),
+            "accuracy_gate": data.get("accuracy_gate"),
+        }
+
+    return _fulfill(result, "jyotish_ask", work)

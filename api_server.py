@@ -1094,6 +1094,13 @@ GET  /api/x402/agent-watch/census  — agent-economy census: how many known agen
 POST /api/x402/trustscan/npm       — {package} → npm trust verdict: typosquat
                                       screen, deprecation, age, maintainers,
                                       weekly downloads, source link.
+POST /api/x402/jyotish/certify     — {dob, tob, lat, lng, tz} → Lean 4.24.0
+                                      JyotisaLean formal birth-chart certificate
+                                      (SAV=337 conservation, active yogas,
+                                      cancelled doshas).
+POST /api/x402/jyotish/ask         — {question, birth_data, lang} → grounded
+                                      Vedic astrology reading with classical
+                                      BPHS/Phaladeepika corpus citation checks.
 GET  /start                        — renders the start form (no signup, no login);
                                       does NOT mint. POST /start mints one and
                                       shows the workspace_key once.
