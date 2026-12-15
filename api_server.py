@@ -2554,11 +2554,11 @@ def sitemap_xml():
         ("/privacy",      "0.3", "yearly"),
         ("/terms",        "0.3", "yearly"),
     ]
-    today = date.today().isoformat()
+    sitemap_lastmod = os.environ.get("AL_SITEMAP_LASTMOD", "2026-12-14")
     body = "\n".join(
         f"  <url>\n"
         f"    <loc>https://aiagentscity.com{p}</loc>\n"
-        f"    <lastmod>{today}</lastmod>\n"
+        f"    <lastmod>{sitemap_lastmod}</lastmod>\n"
         f"    <changefreq>{cf}</changefreq>\n"
         f"    <priority>{pr}</priority>\n"
         f"  </url>"
