@@ -434,12 +434,34 @@ def _post_jyotish(path: str, payload: dict, api_key: str,
         return None, str(e)
 
 
+def _inline_json_schema(model: type[BaseModel]) -> dict[str, Any]:
+    """Return a self-contained JSON Schema with local $defs inlined for OpenAPI."""
+    raw = model.model_json_schema()
+    defs = raw.pop("$defs", None) or {}
+    if not defs:
+        return raw
+
+    def _resolve(node: Any) -> Any:
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/$defs/"):
+                key = ref.split("/", 2)[-1]
+                if key in defs:
+                    return _resolve(defs[key])
+            return {k: _resolve(v) for k, v in node.items()}
+        if isinstance(node, list):
+            return [_resolve(item) for item in node]
+        return node
+
+    return _resolve(raw)
+
+
 @router.post(
     "/api/x402/jyotish/certify",
     openapi_extra={"requestBody": {
         "required": True,
         "content": {"application/json": {
-            "schema": JyotishBirthData.model_json_schema()}}}},
+            "schema": _inline_json_schema(JyotishBirthData)}}}},
 )
 def paid_jyotish_certify(request: Request, body: Any = Body(default=None)):
     """x402-payable Lean 4.24.0 JyotisaLean birth chart certification.
@@ -503,7 +525,7 @@ def paid_jyotish_certify(request: Request, body: Any = Body(default=None)):
     openapi_extra={"requestBody": {
         "required": True,
         "content": {"application/json": {
-            "schema": JyotishAskRequest.model_json_schema()}}}},
+            "schema": _inline_json_schema(JyotishAskRequest)}}}},
 )
 def paid_jyotish_ask(request: Request, body: Any = Body(default=None)):
     """x402-payable grounded Jyotish Q&A with classical corpus citation checks.
