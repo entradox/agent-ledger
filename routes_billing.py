@@ -1326,6 +1326,13 @@ def x402_billing(request: Request):
         amount_cents = None
     event_kwargs = {"amount_cents": amount_cents} if amount_cents is not None else {}
     metrics.record_event("x402_settled", **event_kwargs)
+    import settlement_notifier
+    settlement_notifier.notify_settlement(
+        tx_hash=tx_hash,
+        resource="workspace_mint",
+        amount_cents=amount_cents,
+        wallet_short=wallet.lower(),
+    )
     if bound:
         # The card's demand signal: a free-workspace operator converting by
         # binding their payment to a workspace they already hold.

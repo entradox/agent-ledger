@@ -194,6 +194,13 @@ def _fulfill(result: dict, op: str, work):
     if cents is not None:
         kwargs["amount_cents"] = cents
     metrics.record_event("x402_settled", **kwargs)
+    import settlement_notifier
+    settlement_notifier.notify_settlement(
+        tx_hash=tx_hash,
+        resource=op,
+        amount_cents=cents,
+        wallet_short=wallet.lower(),
+    )
     idempotency_store(tx_hash, wallet, op, body, 200)
     headers = dict(result.get("settlement_headers") or {})
     return JSONResponse(status_code=200, content=body, headers=headers)
