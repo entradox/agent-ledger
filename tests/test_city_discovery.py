@@ -42,7 +42,7 @@ EXPECTED_MCP_COUNT = 6
 # user-visible regression on a public surface.
 EXPECTED_TOOL_COUNTS = {
     "agent-ledger": 18, "agent-watch": 8, "perimeter-watch": 6,
-    "cited": 9, "trustscan": 4, "benefits-city": 6, "workbench-kit": 0,
+    "cited": 9, "trustscan": 4, "benefits-city": 12, "workbench-kit": 0,
 }
 
 
@@ -192,7 +192,7 @@ def test_mcp_catalog_and_products_agree_on_versions(client):
     strings, and a change here must be a conscious act, not a silent carry-over."""
     expected = {
         "agent-ledger": "v0.4.7", "agent-watch": "v0.1.0", "perimeter-watch": "v1.0",
-        "cited": "v1.0", "trustscan": "v0.1.0", "benefits-city": "v0.3.0",
+        "cited": "v1.0", "trustscan": "v0.1.0", "benefits-city": "v0.4.0",
     }
     # Only MCP-backed products appear in the server catalog — workbench-kit
     # (local kit) is a product row but not an MCP server.

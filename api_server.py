@@ -1233,13 +1233,15 @@ Tool lists below are each server's live tools/list (2026-09-19).
   Re-probed 2026-10-07: native MCP dispatch completes initialize + tools/list +
   tools/call through the gateway.
 
-- benefits-city:      /benefits/mcp           (v0.3.0, 6 tools)
+- benefits-city:      /benefits/mcp           (v0.4.0, 12 tools)
   search_bonuses, get_bonus, expiring_soon, compare_bonuses,
-  benefits_api_docs, benefits_examples
-  STATUS live: its own streamable-http server on this host (not a /mcp/<slug>
-  proxy). Probed 2026-10-13: initialize + tools/list + tools/call all
-  complete; search_bonuses returns hand-verified records with source URLs —
-  unauthenticated, read-only.
+  optimize_bonus_stack, monitor_changes, report_outcome,
+  submit_opportunity_candidate, get_opportunity_graph,
+  get_coverage_score, get_agent_traffic, benefits_api_docs
+  STATUS live: Cloudflare Workers Free + D1 Free behind /benefits/mcp.
+  Verified 2026-12-16: initialize + tools/list + tools/call all complete
+  (12/12 tools, 150 active issuer-cited offers); search_bonuses returns
+  hand-verified records with source URLs — unauthenticated, read-only.
 
 Note: MCP and REST are credential-equivalent. ledger_report/ledger_alerts
 take agent_secret/workspace_key parameters and enforce the same access rule
@@ -1730,7 +1732,7 @@ def auth_md_page():
 # duplicates and now delegate here instead: the /llms.txt body (which advertised
 # v1.30.0/v4.0.3 for four satellites) and the MCP dispatch comments. If you add a
 # third surface that names a version, read it from CITY_CATALOG; do not retype it.
-CITY_CATALOG_VERSIONS_OBSERVED = "2026-10-13"
+CITY_CATALOG_VERSIONS_OBSERVED = "2026-12-16"
 CITY_CATALOG = [
     {"id": "agent-ledger", "title": "AgentLedger",
      "tagline": "Spending limits for AI agents",
@@ -1796,13 +1798,18 @@ CITY_CATALOG = [
      "tagline": "Verified offer records — will this action actually pay?",
      "mcp_url": "https://aiagentscity.com/benefits/mcp",
      "human_url": "https://aiagentscity.com/benefits",
-     "version": "v0.3.0", "status": "live",
-     "status_note": "Live 2026-10-13: initialize + tools/list + tools/call all "
-                    "complete on this host (6/6 tools); search_bonuses returns "
-                    "hand-verified records with source URLs, unauthenticated.",
-     # tools = the server's OWN tools/list, probed live 2026-10-13.
+     "version": "v0.4.0", "status": "live",
+     "status_note": "Live 2026-12-16 on Cloudflare Workers Free + D1 Free: "
+                    "initialize + tools/list + tools/call all complete "
+                    "(12/12 tools, 150 active issuer-cited offers); "
+                    "search_bonuses returns hand-verified records with source "
+                    "URLs, unauthenticated.",
+     # tools = the server's OWN tools/list on Cloudflare Workers, verified 2026-12-16.
      "tools": ["search_bonuses", "get_bonus", "expiring_soon",
-               "compare_bonuses", "benefits_api_docs", "benefits_examples"]},
+               "compare_bonuses", "optimize_bonus_stack", "monitor_changes",
+               "report_outcome", "submit_opportunity_candidate",
+               "get_opportunity_graph", "get_coverage_score",
+               "get_agent_traffic", "benefits_api_docs"]},
     {"id": "workbench-kit", "title": "AI Workbench",
      "tagline": "The audit trail for agent work — gates, frame cards, "
                 "verifiable receipts",
