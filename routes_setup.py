@@ -45,6 +45,20 @@ SETUP_OUTCOMES = (
 SETUP_FAILURE_REASONS = (
     "harness_not_supported", "command_not_found", "spawn_failed",
     "config_corrupt", "write_failed", "declined",
+    # Step-qualified bails — the four setup steps each own a reason set so a
+    # lost installer is attributed to the step that stopped them. Mirrored in
+    # the CLI's lib/telemetry.js enum: adding a value is a deliberate bump on
+    # BOTH sides, never drift.
+    "prereq_missing",      # no supported harness detected at all
+    "binary_not_on_path",  # harness config dir exists but its binary is gone
+    "no_write_path",       # harness has no auto-write surface we will touch
+    "verify_failed",       # registration wrote, but post-write verification said no
+)
+SETUP_STEPS = (
+    "prereq_check",   # harness detection + capability probe
+    "config_write",   # mcp-json entry written (or corrupt/write failed)
+    "register_call",  # native `mcp add` spawn (or command missing/spawn failed)
+    "first_call",     # post-registration verification (registered / verify_failed)
 )
 
 _UUID_RE = re.compile(
@@ -67,7 +81,11 @@ class SetupEventRequest(BaseModel):
     connect_attempt_id: Optional[str] = Field(default=None, pattern=_UUID_RE.pattern)
     failure_reason: Optional[Literal["harness_not_supported", "command_not_found",
                                      "spawn_failed", "config_corrupt",
-                                     "write_failed", "declined"]] = None
+                                     "write_failed", "declined",
+                                     "prereq_missing", "binary_not_on_path",
+                                     "no_write_path", "verify_failed"]] = None
+    step: Optional[Literal["prereq_check", "config_write", "register_call",
+                           "first_call"]] = None
     cli_version: Optional[str] = Field(default=None, max_length=32,
                                        pattern=_SAFE_TOKEN_RE.pattern)
     runtime_platform: Optional[str] = Field(default=None, max_length=16,
@@ -147,6 +165,8 @@ def setup_event(body: SetupEventRequest):
         fields["connect_attempt_id"] = body.connect_attempt_id.lower()
     if body.failure_reason:
         fields["failure_reason"] = body.failure_reason
+    if body.step:
+        fields["step"] = body.step
     if body.cli_version:
         fields["cli_version"] = body.cli_version
     if body.runtime_platform:

@@ -376,6 +376,66 @@ def test_metrics_endpoint_requires_admin(client):
     assert client.get("/v1/metrics").status_code == 401
 
 
+def test_step_and_new_failure_reasons_accepted(client):
+    """The four step-qualified reasons and the `step` field are part of the
+    contract now — an out-of-enum value is still a 422, but these four plus
+    the step enum must be accepted or the CLI's bail events are dropped."""
+    for fr in ("prereq_missing", "binary_not_on_path", "no_write_path", "verify_failed"):
+        assert _post(client, _valid_event(outcome="failed",
+                                          failure_reason=fr)).status_code == 200, fr
+    for step in ("prereq_check", "config_write", "register_call", "first_call"):
+        assert _post(client, _valid_event(outcome="failed",
+                                          failure_reason="verify_failed",
+                                          step=step)).status_code == 200, step
+    # a step outside the enum is still rejected
+    assert _post(client, _valid_event(step="not_a_step")).status_code == 422
+
+
+def test_by_step_readout_names_top_bail_step(client, monkeypatch):
+    """The read side must answer 'where do humans stop': a prereq-dominated
+    bail pattern names prereq_check as top_bail_step, with per-step counts."""
+    tmp = tempfile.mkdtemp(prefix="al-se-")
+    monkeypatch.setenv("AGENT_LEDGER_DATA", tmp)
+    import importlib, metrics
+    importlib.reload(metrics)
+    # 3 humans bail at prereq, 1 bails at config write, 1 registers
+    for _ in range(3):
+        assert _post(client, _valid_event(outcome="failed",
+                                          failure_reason="prereq_missing",
+                                          step="prereq_check")).status_code == 200
+    assert _post(client, _valid_event(outcome="failed",
+                                      failure_reason="config_corrupt",
+                                      step="config_write")).status_code == 200
+    assert _post(client, _valid_event(outcome="registered",
+                                      step="first_call")).status_code == 200
+
+    funnel = client.get("/v1/metrics", headers={"X-AL-Admin": "test-admin"}
+                        ).json()["setup_connect_funnel"]
+    assert funnel["top_bail_step"] == "prereq_check"
+    assert funnel["by_step"]["prereq_check"]["bailed"] == 3
+    assert funnel["by_step"]["prereq_check"]["failure_reasons"] == {"prereq_missing": 3}
+    assert funnel["by_step"]["config_write"]["bailed"] == 1
+    assert funnel["by_step"]["config_write"]["failure_reasons"] == {"config_corrupt": 1}
+    assert funnel["by_step"]["first_call"]["by_outcome"] == {"registered": 1}
+    assert funnel["failure_reasons"] == {"prereq_missing": 3, "config_corrupt": 1}
+
+
+def test_old_events_without_step_are_attributed_by_reason(client, monkeypatch):
+    """Events recorded before the `step` field shipped carry only a reason;
+    the reason->step map must attribute them so the history is not dropped."""
+    tmp = tempfile.mkdtemp(prefix="al-se-")
+    monkeypatch.setenv("AGENT_LEDGER_DATA", tmp)
+    import importlib, metrics
+    importlib.reload(metrics)
+    assert _post(client, _valid_event(outcome="failed",
+                                      failure_reason="spawn_failed")).status_code == 200
+    funnel = client.get("/v1/metrics", headers={"X-AL-Admin": "test-admin"}
+                        ).json()["setup_connect_funnel"]
+    assert funnel["by_step"]["register_call"]["bailed"] == 1
+    assert funnel["by_step"]["register_call"]["failure_reasons"] == {"spawn_failed": 1}
+    assert funnel["top_bail_step"] == "register_call"
+
+
 # ── site attribution surface ────────────────────────────────────────────────
 
 def test_connect_page_mints_distinct_attempt_ids(client):

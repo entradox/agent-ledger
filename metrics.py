@@ -187,6 +187,27 @@ def onboarding_funnel() -> dict:
 # like the other durable funnels, admin-only caller.
 _SETUP_SUCCESS_OUTCOMES = ("registered", "already_registered", "skill_installed")
 
+# The four setup steps, in funnel order. Mirrors routes_setup.SETUP_STEPS and
+# the CLI's telemetry STEPS — kept here (not imported) so the read side never
+# depends on the route module's import graph.
+_SETUP_STEPS = ("prereq_check", "config_write", "register_call", "first_call")
+
+# failure_reason -> step, for events recorded before the `step` field shipped.
+# The reason enum already names the step, so old events are attributed rather
+# than dropped — the funnel history is recoverable instead of restarting at
+# zero when the field lands.
+_STEP_BY_REASON = {
+    "prereq_missing": "prereq_check",
+    "binary_not_on_path": "prereq_check",
+    "harness_not_supported": "prereq_check",
+    "no_write_path": "prereq_check",
+    "write_failed": "config_write",
+    "config_corrupt": "config_write",
+    "command_not_found": "register_call",
+    "spawn_failed": "register_call",
+    "verify_failed": "first_call",
+}
+
 
 def setup_connect_funnel() -> dict:
     """Aggregate setup_event / setup_attempt_minted records into the connect
@@ -209,6 +230,12 @@ def setup_connect_funnel() -> dict:
     minted_ua = defaultdict(int)
     seen_success = set()
     seen_any = set()
+    # Step-qualified read: step -> {outcome: count} and step -> {failure_reason: count},
+    # so the funnel can answer "where do humans stop" directly. Events carrying
+    # a `step` field use it; older events without one are attributed by their
+    # failure_reason (the enum already names the step) — never dropped.
+    step_outcomes = {s: defaultdict(int) for s in _SETUP_STEPS}
+    step_reasons = {s: defaultdict(int) for s in _SETUP_STEPS}
     try:
         with open(METRICS_FILE) as f:
             for line in f:
@@ -236,8 +263,18 @@ def setup_connect_funnel() -> dict:
                     harnesses[rec["harness"]] += 1
                 if rec.get("product"):
                     products[rec["product"]] += 1
-                if rec.get("failure_reason"):
-                    failure_reasons[rec["failure_reason"]] += 1
+                reason = rec.get("failure_reason")
+                if reason:
+                    failure_reasons[reason] += 1
+                # Attribute to a step: the event's own `step` field wins; older
+                # events fall back to the reason->step map so history is not
+                # dropped. Run-openers ('started'/'completed' with no step) stay
+                # unattributed — they are run-level, not a step.
+                step = rec.get("step") or _STEP_BY_REASON.get(reason or "")
+                if step in _SETUP_STEPS:
+                    step_outcomes[step][outcome] += 1
+                    if reason:
+                        step_reasons[step][reason] += 1
                 human["human" if rec.get("is_human_initiated") else "agent"] += 1
                 attempt = rec.get("connect_attempt_id")
                 if attempt:
@@ -251,12 +288,34 @@ def setup_connect_funnel() -> dict:
     reported = minted & seen_any
     succeeded = minted & seen_success
     unmatched = seen_any - minted
+    # Step readout: per step, how many events landed there, how many bailed
+    # (outcome 'failed'), and the failure reasons at that step. `top_bail_step`
+    # is the single answer to "where do humans stop" — the step with the most
+    # bails, or None when nothing has bailed yet.
+    by_step: dict = {}
+    bailed_by_step: dict = {}
+    for step in _SETUP_STEPS:
+        bailed_by_step[step] = step_outcomes[step].get("failed", 0)
+        by_step[step] = {
+            "events": sum(step_outcomes[step].values()),
+            "by_outcome": dict(sorted(step_outcomes[step].items())),
+            "bailed": bailed_by_step[step],
+            "failure_reasons": dict(sorted(step_reasons[step].items())),
+        }
+    top_bail_step = None
+    best_bail = 0
+    for step in _SETUP_STEPS:
+        if bailed_by_step[step] > best_bail:
+            best_bail = bailed_by_step[step]
+            top_bail_step = step
     return {
         "events": sum(outcomes.values()),
         "by_outcome": dict(sorted(outcomes.items())),
         "by_harness": dict(sorted(harnesses.items())),
         "by_product": dict(sorted(products.items())),
         "failure_reasons": dict(sorted(failure_reasons.items())),
+        "by_step": by_step,
+        "top_bail_step": top_bail_step,
         "initiated_by": human,
         "attempts": {
             # minted: page renders that surfaced the command.
