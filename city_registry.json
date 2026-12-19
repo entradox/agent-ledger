@@ -61,7 +61,7 @@
         "mcp": "https://aiagentscity.com/benefits/mcp",
         "human": "https://aiagentscity.com/benefits"
       },
-      "free_proof": "search_bonuses / get_bonus MCP tools return hand-verified records with source URLs — no auth"
+      "free_proof": "search_bonuses / get_bonus MCP tools return source-attributed offer records (source_type: issuer|aggregator; live counts at /benefits/api/stats) — no auth"
     },
     {
       "id": "cited",

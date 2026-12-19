@@ -1239,9 +1239,11 @@ Tool lists below are each server's live tools/list (2026-09-19).
   submit_opportunity_candidate, get_opportunity_graph,
   get_coverage_score, get_agent_traffic, benefits_api_docs
   STATUS live: Cloudflare Workers Free + D1 Free behind /benefits/mcp.
-  Verified 2026-12-16: initialize + tools/list + tools/call all complete
-  (12/12 tools, 150 active issuer-cited offers); search_bonuses returns
-  hand-verified records with source URLs — unauthenticated, read-only.
+  Verified 2026-12-18: initialize + tools/list + tools/call all complete
+  (12/12 tools, 181 deduplicated active offers, $126,350.50 combined
+  headline value, 69.1% direct issuer-sourced, 167 verified within 30d;
+  live counts at /benefits/api/stats); search_bonuses returns
+  source-attributed records (source_type: issuer|aggregator) — unauthenticated, read-only.
 
 Note: MCP and REST are credential-equivalent. ledger_report/ledger_alerts
 take agent_secret/workspace_key parameters and enforce the same access rule
@@ -1732,7 +1734,7 @@ def auth_md_page():
 # duplicates and now delegate here instead: the /llms.txt body (which advertised
 # v1.30.0/v4.0.3 for four satellites) and the MCP dispatch comments. If you add a
 # third surface that names a version, read it from CITY_CATALOG; do not retype it.
-CITY_CATALOG_VERSIONS_OBSERVED = "2026-12-16"
+CITY_CATALOG_VERSIONS_OBSERVED = "2026-12-18"
 CITY_CATALOG = [
     {"id": "agent-ledger", "title": "AgentLedger",
      "tagline": "Spending limits for AI agents",
@@ -1799,12 +1801,14 @@ CITY_CATALOG = [
      "mcp_url": "https://aiagentscity.com/benefits/mcp",
      "human_url": "https://aiagentscity.com/benefits",
      "version": "v0.4.0", "status": "live",
-     "status_note": "Live 2026-12-16 on Cloudflare Workers Free + D1 Free: "
+     "status_note": "Live 2026-12-18 on Cloudflare Workers Free + D1 Free: "
                     "initialize + tools/list + tools/call all complete "
-                    "(12/12 tools, 150 active issuer-cited offers); "
-                    "search_bonuses returns hand-verified records with source "
-                    "URLs, unauthenticated.",
-     # tools = the server's OWN tools/list on Cloudflare Workers, verified 2026-12-16.
+                    "(12/12 tools, 181 deduplicated active offers, $126,350.50 "
+                    "combined headline value, 69.1% direct issuer-sourced, 167 "
+                    "verified within 30d; live counts at /benefits/api/stats); "
+                    "search_bonuses returns source-attributed records "
+                    "(source_type: issuer|aggregator), unauthenticated.",
+     # tools = the server's OWN tools/list on Cloudflare Workers, verified 2026-12-18.
      "tools": ["search_bonuses", "get_bonus", "expiring_soon",
                "compare_bonuses", "optimize_bonus_stack", "monitor_changes",
                "report_outcome", "submit_opportunity_candidate",
@@ -1897,6 +1901,7 @@ def _products_payload() -> dict:
         "questions": frame.get("questions"),
         "operator": "Parmanand LLC (AI Agent City)",
         "count": len(CITY_CATALOG),
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         # Satellite versions are probed over HTTP and cannot be derived in-process,
         # so the payload carries the date they were observed — a version claim with
         # no date is a claim nobody can age.
@@ -2266,6 +2271,7 @@ def x402_wellknown_json():
             ["POST https://aiagentscity.com/v1/billing/x402"]
             + [f"{rk.split(' ', 1)[0]} https://aiagentscity.com{rk.split(' ', 1)[1]}"
                for rk in x402_verify.RESOURCE_ROUTES]
+            + ["POST https://aiagentscity.com/benefits/api/x402/optimize"]
         ),
         # Per-call payable resources (D-1641): same rail, same pay_to — the
         # fields a paying agent needs per route without parsing llms.txt.
@@ -2278,6 +2284,14 @@ def x402_wellknown_json():
              "payTo": _x402_pay_to(),
              "description": spec["description"]}
             for rk, spec in x402_verify.RESOURCE_ROUTES.items()
+        ] + [
+            {"route": "/benefits/api/x402/optimize",
+             "method": "POST",
+             "priceUsd": float(str(x402_verify.X402_RESOURCE_PRICE).lstrip("$")),
+             "network": _x402_network(),
+             "asset": _x402_asset(),
+             "payTo": _x402_pay_to(),
+             "description": "Benefits City 180-day net-APY bonus stack optimizer (x402 on Cloudflare Workers)"},
         ],
         "x402Version": 2,
         "enabled": enabled,
@@ -2448,44 +2462,51 @@ def sitemap_xml():
     # — every path below corresponds to a route that actually serves 200 — but
     # the list is now guarded by a test that fails when an indexable HTML page
     # is missing from it, so it cannot rot silently again.
-    pages = [
-        ("/",             "1.0", "daily"),
-        ("/products",     "0.9", "weekly"),
-        ("/agent-ledger", "0.9", "weekly"),
-        ("/perimeter-watch", "0.8", "weekly"),
-        ("/agent-watch",  "0.8", "weekly"),
-        ("/cited",        "0.8", "weekly"),
-        ("/trust-scan",   "0.8", "weekly"),
-        ("/workbench",    "0.8", "weekly"),
-        ("/pricing",      "0.9", "weekly"),
-        ("/upgrade",      "0.8", "weekly"),
-        ("/demo",         "0.8", "weekly"),
-        ("/developers",   "0.8", "weekly"),
-        ("/start",        "0.8", "weekly"),
-        ("/quickstart",   "0.7", "weekly"),
-        ("/compare",      "0.8", "weekly"),
-        ("/manifesto",    "0.7", "monthly"),
-        ("/changelog",    "0.7", "weekly"),
-        ("/skill.md",     "0.7", "weekly"),
-        ("/auth.md",   "0.6", "monthly"),
-        ("/status",       "0.6", "daily"),
-        ("/reliability",  "0.5", "monthly"),
-        ("/security",     "0.5", "monthly"),
-        ("/about",        "0.5", "monthly"),
-        ("/docs",         "0.5", "weekly"),
-        ("/stats",        "0.5", "daily"),
-        ("/privacy",      "0.3", "yearly"),
-        ("/terms",        "0.3", "yearly"),
-    ]
     today = date.today().isoformat()
+    pages = [
+        ("/",                     "1.0", "daily",   "2026-12-18"),
+        ("/products",             "0.9", "weekly",  "2026-12-18"),
+        ("/agent-ledger",         "0.9", "weekly",  "2026-12-16"),
+        ("/benefits",             "0.9", "daily",   "2026-12-18"),
+        ("/benefits/bonuses",     "0.9", "daily",   "2026-12-18"),
+        ("/benefits/agents",      "0.8", "weekly",  "2026-12-18"),
+        ("/benefits/pricing",     "0.8", "weekly",  "2026-12-18"),
+        ("/benefits/about",       "0.7", "weekly",  "2026-12-18"),
+        ("/benefits/disclosure",  "0.6", "monthly", "2026-12-18"),
+        ("/benefits/skill.md",    "0.7", "weekly",  "2026-12-18"),
+        ("/perimeter-watch",      "0.8", "weekly",  "2026-10-08"),
+        ("/agent-watch",          "0.8", "weekly",  "2026-10-08"),
+        ("/cited",                "0.8", "weekly",  "2026-10-08"),
+        ("/trust-scan",           "0.8", "weekly",  "2026-10-08"),
+        ("/workbench",            "0.8", "weekly",  "2026-10-08"),
+        ("/pricing",              "0.9", "weekly",  "2026-12-16"),
+        ("/upgrade",              "0.8", "weekly",  "2026-12-16"),
+        ("/demo",                 "0.8", "weekly",  "2026-10-08"),
+        ("/developers",           "0.8", "weekly",  "2026-12-18"),
+        ("/start",                "0.8", "weekly",  "2026-12-16"),
+        ("/quickstart",           "0.7", "weekly",  "2026-12-16"),
+        ("/compare",              "0.8", "weekly",  "2026-12-18"),
+        ("/manifesto",            "0.7", "monthly", "2026-10-08"),
+        ("/changelog",            "0.7", "weekly",  "2026-12-18"),
+        ("/skill.md",             "0.7", "weekly",  "2026-12-16"),
+        ("/auth.md",              "0.6", "monthly", "2026-12-16"),
+        ("/status",               "0.6", "daily",   today),
+        ("/reliability",          "0.5", "monthly", "2026-09-13"),
+        ("/security",             "0.5", "monthly", "2026-09-13"),
+        ("/about",                "0.5", "monthly", "2026-09-13"),
+        ("/docs",                 "0.5", "weekly",  "2026-12-16"),
+        ("/stats",                "0.5", "daily",   today),
+        ("/privacy",              "0.3", "yearly",  "2026-09-13"),
+        ("/terms",                "0.3", "yearly",  "2026-09-13"),
+    ]
     body = "\n".join(
         f"  <url>\n"
         f"    <loc>https://aiagentscity.com{p}</loc>\n"
-        f"    <lastmod>{today}</lastmod>\n"
+        f"    <lastmod>{lm}</lastmod>\n"
         f"    <changefreq>{cf}</changefreq>\n"
         f"    <priority>{pr}</priority>\n"
         f"  </url>"
-        for p, pr, cf in pages
+        for p, pr, cf, lm in pages
     )
     return PlainTextResponse(
         content=(
@@ -3464,11 +3485,11 @@ except Exception as _e:  # MCP optional — API keeps working without it
 # FastMCP mount and 404.
 _SATELLITE_MCP_UPSTREAMS = {
     # city path prefix -> upstream MCP base URL (must end in "/")
-    "/mcp/agent-watch": "https://agent-watch-api-production.up.railway.app/mcp/",
-    "/mcp/perimeter-watch": "https://perimeter-watch-api-production.up.railway.app/mcp/",
-    "/mcp/cited": "https://cited-api-production.up.railway.app/mcp/",
-    "/mcp/trustscan": "https://trust-scan-production.up.railway.app/mcp/",
-    "/mcp/trust-scan": "https://trust-scan-production.up.railway.app/mcp/",
+    "/mcp/agent-watch": "https://agent-watch.aiagentscity.com/mcp/",
+    "/mcp/perimeter-watch": "https://perimeter-watch.aiagentscity.com/mcp/",
+    "/mcp/cited": "https://cited.aiagentscity.com/mcp/",
+    "/mcp/trustscan": "https://trust-scan.aiagentscity.com/mcp/",
+    "/mcp/trust-scan": "https://trust-scan.aiagentscity.com/mcp/",
     # Benefits City (D-1408): served here as a satellite SITE, not an MCP server.
     # This prefix is NOT an MCP endpoint and sat_translate has no table for it, so
     # `translatable()` returns False and requests fall straight through to the byte
@@ -3478,12 +3499,12 @@ _SATELLITE_MCP_UPSTREAMS = {
     # NOTE the base ends in /benefits/ ON PURPOSE: _match() strips the matched
     # prefix before appending, so the base must re-supply it or the app (which
     # expects BASE_PATH=/benefits) would see a bare /healthz and 404.
-    "/benefits": "https://benefits-city.entradox.workers.dev/benefits/",
+    "/benefits": "http://127.0.0.1:8109/benefits/",
 }
 _SAT_HOP_BY_HOP = frozenset({
     b"host", b"connection", b"keep-alive", b"proxy-authenticate",
     b"proxy-authorization", b"te", b"trailer", b"transfer-encoding",
-    b"upgrade", b"content-length",
+    b"upgrade", b"content-length", b"accept-encoding",
     # Credentials that belong to THIS service, not the satellite. SDKs set
     # default headers globally, so an agent pointing its client at
     # /mcp/<satellite> can carry its AgentLedger secret along — forwarding it
@@ -3657,6 +3678,7 @@ class _SatelliteMcpProxy:
 
         headers = [(k, v) for k, v in (scope.get("headers") or [])
                    if k.lower() not in _SAT_HOP_BY_HOP]
+        headers.append((b"accept-encoding", b"identity"))
         lowered = {k.lower() for k, _ in headers}
         # The satellite servers speak streamable-http: a POST without an
         # SSE-capable Accept gets 406. Default it when the client omits one,

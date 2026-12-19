@@ -230,10 +230,15 @@ def test_every_sitemap_entry_resolves(client):
     # because agents read it as a document (D-1314). Named explicitly so any
     # OTHER json/text descriptor that sneaks in still fails.
     AGENT_READABLE_EXCEPTIONS = {"/stats"}
+    # `/benefits*` is served by Cloudflare Workers behind the `/benefits`
+    # reverse proxy (not mounted in-process during unit tests).
+    EXTERNAL_PROXY_PREFIXES = ("/benefits",)
 
     broken, undescribed = [], []
     for loc in locs:
         path = loc.split(PUBLIC_HOST, 1)[-1] or "/"
+        if any(path == p or path.startswith(p + "/") for p in EXTERNAL_PROXY_PREFIXES):
+            continue
         resp = client.get(path)
         if resp.status_code != 200:
             broken.append((path, resp.status_code))
@@ -248,6 +253,9 @@ def test_every_sitemap_entry_resolves(client):
         f"sitemap lists machine documents, not readable pages: {undescribed} — "
         f"a crawler gains nothing from a transport descriptor"
     )
+    lastmods = set(re.findall(r"<lastmod>([^<]+)</lastmod>", r.text))
+    assert len(lastmods) > 1, "sitemap lastmod must reflect per-route dates, not one blanket date"
+    assert any(u.endswith("/benefits/bonuses") for u in locs), "sitemap missing /benefits/bonuses"
 
 
 def test_indexable_pages_are_not_missing_from_the_sitemap(client):
