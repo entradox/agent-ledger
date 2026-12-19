@@ -1240,8 +1240,8 @@ Tool lists below are each server's live tools/list (2026-09-19).
   get_coverage_score, get_agent_traffic, benefits_api_docs
   STATUS live: Cloudflare Workers Free + D1 Free behind /benefits/mcp.
   Verified 2026-12-18: initialize + tools/list + tools/call all complete
-  (12/12 tools, 181 deduplicated active offers, $126,350.50 combined
-  headline value, 69.1% direct issuer-sourced, 167 verified within 30d;
+  (12/12 tools, 181 deduplicated active offers, $125,697.50 combined
+  headline value, 70.2% direct issuer-sourced, 181/181 verified within 7d;
   live counts at /benefits/api/stats); search_bonuses returns
   source-attributed records (source_type: issuer|aggregator) — unauthenticated, read-only.
 
@@ -1803,9 +1803,9 @@ CITY_CATALOG = [
      "version": "v0.4.0", "status": "live",
      "status_note": "Live 2026-12-18 on Cloudflare Workers Free + D1 Free: "
                     "initialize + tools/list + tools/call all complete "
-                    "(12/12 tools, 181 deduplicated active offers, $126,350.50 "
-                    "combined headline value, 69.1% direct issuer-sourced, 167 "
-                    "verified within 30d; live counts at /benefits/api/stats); "
+                    "(12/12 tools, 181 deduplicated active offers, $125,697.50 "
+                    "combined headline value, 70.2% direct issuer-sourced, 181/181 "
+                    "verified within 7d; live counts at /benefits/api/stats); "
                     "search_bonuses returns source-attributed records "
                     "(source_type: issuer|aggregator), unauthenticated.",
      # tools = the server's OWN tools/list on Cloudflare Workers, verified 2026-12-18.
